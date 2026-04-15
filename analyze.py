@@ -127,6 +127,12 @@ def load_books_from_yaml(file_path: str) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
+def canonicalize_author_set(author_value: str) -> str:
+    author_parts = [part.strip() for part in str(author_value).split(",") if part and part.strip()]
+    unique_parts = sorted(set(author_parts), key=str.lower)
+    return ", ".join(unique_parts)
+
+
 def analyze_bookstore_data(data_directory: str, dataset_label: str) -> dict:
     print(f"\n{'='*60}")
     print(f"  {dataset_label}")
@@ -173,6 +179,7 @@ def analyze_bookstore_data(data_directory: str, dataset_label: str) -> dict:
     books_data = books_data.dropna(subset=["id"])
     books_data["id"] = books_data["id"].astype(int)
     books_data["author"] = books_data["author"].str.strip()
+    books_data["author_set"] = books_data["author"].apply(canonicalize_author_set)
 
     print(f"  users: {len(users)}, orders: {len(orders)}, books: {len(books_data)}")
 
@@ -194,17 +201,17 @@ def analyze_bookstore_data(data_directory: str, dataset_label: str) -> dict:
     unique_real_users = user_groups.nunique()
     print(f"\nUnique Real Users: {unique_real_users}")
 
-    unique_author_combinations = books_data["author"].dropna().unique()
+    unique_author_combinations = books_data["author_set"].dropna().unique()
     num_unique_author_sets = len(unique_author_combinations)
     print(f"Unique Author Sets: {num_unique_author_sets}")
 
     orders_with_books = orders.merge(
-        books_data[["id", "author"]], 
+        books_data[["id", "author_set"]], 
         left_on="book_id", 
         right_on="id", 
         how="left"
     )
-    author_sales = orders_with_books.groupby("author")["quantity"].sum().sort_values(ascending=False)
+    author_sales = orders_with_books.groupby("author_set")["quantity"].sum().sort_values(ascending=False)
     most_popular_author = author_sales.index[0]
     popular_author_copies = author_sales.iloc[0]
     print(f"Most Popular Author: '{most_popular_author}' ({popular_author_copies} copies)")
